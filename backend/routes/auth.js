@@ -10,17 +10,22 @@ router.get('/oauth/url', (req, res) => {
   const clientId = process.env.AIRTABLE_CLIENT_ID;
   const redirectUri = encodeURIComponent(process.env.AIRTABLE_REDIRECT_URI);
   const scopes = encodeURIComponent('data.records:read data.records:write schema.bases:read user.identity:read webhook:manage');
+  const state = Math.random().toString(36).substring(7);
   
-  const authUrl = `https://airtable.com/oauth2/v1/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code&scope=${scopes}`;
+  const authUrl = `https://airtable.com/oauth2/v1/authorize?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code&scope=${scopes}&state=${state}`;
   
-  res.send({ authUrl });
+  res.send({ authUrl, state });
 });
 
 // Airtable OAuth callback
 router.post('/oauth/callback', async (req, res) => {
-  const { code } = req.body;
+  const { code, state } = req.body;
 
   try {
+    if (!code) {
+      throw new Error('No authorization code provided');
+    }
+
     // Exchange code for access token
     const tokenResponse = await axios.post('https://airtable.com/oauth2/v1/token', {
       grant_type: 'authorization_code',
